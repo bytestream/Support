@@ -48,9 +48,10 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
         $this->_flags = (int)$flags;
         parent::__construct($array, $flags);
 
-        /* @performance PHP 8.4 In testing with 5-digit arrays, array_keys wins over foreach $array as $key => $value. */
-        foreach (array_keys($array) as $key) {
-            $this->_caseMap[strtolower($key)] = $key;
+        /* If keys only differ in their case, the first one is used.
+         * @performance PHP 8.4 In testing with 5-digit arrays, array_keys wins over foreach $array as $key => $value. */
+        foreach (array_keys($this->getArrayCopy()) as $key) {
+            $this->_caseMap[Horde_String::lower($key)] ??= $key;
         }
     }
 
@@ -81,7 +82,7 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
     {
         if (is_null($roffset = $this->_getRealOffset($offset))) {
             parent::offsetSet($offset, $value);
-            $this->_caseMap[strtolower($offset)] = $offset;
+            $this->_caseMap[Horde_String::lower($offset)] = $offset;
         } else {
             parent::offsetSet($roffset, $value);
         }
@@ -102,7 +103,7 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
     {
         if (!is_null($offset = $this->_getRealOffset($offset))) {
             parent::offsetUnset($offset);
-            unset($this->_caseMap[strtolower($offset)]);
+            unset($this->_caseMap[Horde_String::lower($offset)]);
         }
     }
 
@@ -120,7 +121,7 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
             return $offset;
         }
 
-        return $this->_caseMap[strtolower($offset)] ?? null;
+        return $this->_caseMap[Horde_String::lower($offset)] ?? null;
     }
 
 }
