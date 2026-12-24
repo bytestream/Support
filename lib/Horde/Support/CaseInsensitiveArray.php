@@ -19,9 +19,52 @@
  * @copyright 2013-2017 Horde LLC
  * @license   http://www.horde.org/licenses/bsd BSD
  * @package   Support
- */
+ *
+ * TODO: FRAMEWORK_7_0: Stop extending ArrayIterator. Implement ArrayAccess,
+ * IteratorAggregate and Countable over a plain array instead
+ **/
 class Horde_Support_CaseInsensitiveArray extends ArrayIterator
 {
+    /**
+     * Maps lowercased keys to their real (originally-cased) counterparts.
+     * Makes case-insensitive lookups O(1) instead of a linear scan.
+     *
+     * @var array
+     */
+    protected $_caseMap = [];
+
+    /**
+     * ArrayIterator flags; tracked here because ArrayIterator::getFlags()
+     * is deprecated since PHP 8.6.
+     *
+     * @var integer
+     */
+    protected $_flags = 0;
+
+    /**
+     */
+    public function __construct($array = [], $flags = 0)
+    {
+        $this->_flags = (int)$flags;
+        parent::__construct($array, $flags);
+
+        /* If keys only differ in their case, the first one is used.
+         * @performance PHP 8.4 In testing with 5-digit arrays, array_keys wins over foreach $array as $key => $value. */
+        foreach (array_keys($this->getArrayCopy()) as $key) {
+            $this->_caseMap[Horde_String::lower($key)] ??= $key;
+        }
+    }
+
+    /**
+     * ArrayIterator's internal storage is not exposed as a regular
+     * property. PHP's default (shallow) clone does not duplicate it.
+     * Rebuild storage explicitly so clones are independent.
+     */
+    public function __clone()
+    {
+        parent::__construct($this->getArrayCopy(), $this->_flags);
+    }
+
     /**
      */
     #[ReturnTypeWillChange]
@@ -39,6 +82,7 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
     {
         if (is_null($roffset = $this->_getRealOffset($offset))) {
             parent::offsetSet($offset, $value);
+            $this->_caseMap[Horde_String::lower($offset)] = $offset;
         } else {
             parent::offsetSet($roffset, $value);
         }
@@ -59,6 +103,7 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
     {
         if (!is_null($offset = $this->_getRealOffset($offset))) {
             parent::offsetUnset($offset);
+            unset($this->_caseMap[Horde_String::lower($offset)]);
         }
     }
 
@@ -76,13 +121,7 @@ class Horde_Support_CaseInsensitiveArray extends ArrayIterator
             return $offset;
         }
 
-        foreach (array_keys($this->getArrayCopy()) as $key) {
-            if (strcasecmp($key, $offset) === 0) {
-                return $key;
-            }
-        }
-
-        return null;
+        return $this->_caseMap[Horde_String::lower($offset)] ?? null;
     }
 
 }
